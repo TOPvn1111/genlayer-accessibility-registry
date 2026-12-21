@@ -26,10 +26,11 @@ def _parse_result(raw: str) -> dict:
 class AccessibilityStatementRegistry(gl.contract.Contract):
     """Checks whether a public accessibility statement supports the
     standard a site claims. Validators independently re-fetch and
-    re-judge the live statement; the verdict is composed in deterministic
-    code. Every check gets a fresh sequential ID, and updating a site
-    bumps its version and clears the latest-check pointer, so a stale
-    verdict can never be presented as current for changed inputs.
+    re-judge the live statement under prompt_comparative equivalence;
+    the verdict is composed in deterministic code. Every check gets a
+    fresh sequential ID, and updating a site bumps its version and
+    clears the latest-check pointer, so a stale verdict can never be
+    presented as current for changed inputs.
     """
 
     sites: gl.storage.TreeMap[str, str]
@@ -92,22 +93,9 @@ class AccessibilityStatementRegistry(gl.contract.Contract):
         def leader() -> str:
             page = gl.nondet.web.render(statement_url, mode="text")
             prompt = ("You are auditing a public accessibility statement. Judge only from the fetched page text below; if an element is not clearly present, answer false for it.\n\n" "Site name: " + name + "\n" "Site URL: " + site_url + "\n" "Statement URL: " + statement_url + "\n" "Claimed standard: " + claimed + "\n\n" "Fetched statement text (may be truncated):\n" + page[:8000] + "\n\n" "Answer these exact questions:\n" "- standard_named: does the statement name the claimed standard or an equivalent conformance level?\n" "- feedback_contact: is there a concrete way to report an accessibility problem (email, form, phone or contact link)?\n" "- review_date: does it give a preparation, review or update date?\n" "- known_limitations: does it disclose known non-accessible content or limitations, or explicitly state full compliance?\n" "- enforcement_route: does it explain what to do if the response is unsatisfactory (complaint or enforcement body)?\n" "- statement_matches_site: is this statement clearly about the named site, not a different organisation or service?\n\n" "Return ONLY valid JSON with this exact shape, no markdown:\n" '{"standard_named": true, "feedback_contact": true, "review_date": true, "known_limitations": true, "enforcement_route": true, "statement_matches_site": true, "evidence_quote": "short verbatim quote", "reason": "one sentence"}')
-            return gl.nondet.exec_prompt(prompt)
+            return gl.nondet.exec_prompt(prompt).replace("```json", "").replace("```", "").strip()
 
-        def validator(leader_result) -> bool:
-            if not isinstance(leader_result, gl.vm.Return):
-                return False
-            try:
-                leader_data = _parse_result(leader_result.calldata)
-                own_data = _parse_result(leader())
-            except Exception:
-                return False
-            for field in REQUIRED_FIELDS + ["statement_matches_site"]:
-                if leader_data[field] != own_data[field]:
-                    return False
-            return True
-
-        result_raw = gl.vm.run_nondet_unsafe(leader, validator)
+        result_raw = gl.eq_principle.prompt_comparative(leader, "The values of standard_named, feedback_contact, review_date, known_limitations, enforcement_route and statement_matches_site have to match exactly")
         data = _parse_result(result_raw)
         missing = [f for f in REQUIRED_FIELDS if not data[f]]
         if not data["statement_matches_site"]:
