@@ -33,3 +33,9 @@ Note: consensus on six booleans can occasionally end UNDETERMINED; simply re-run
 Open the Studio import link above (or paste `accessibility_statement_registry.py` into GenLayer Studio), deploy, register a site, then call `check_statement` and read `get_latest_check`.
 
 MIT licensed.
+
+## Recheck (30 Dec 2026, Studionet)
+
+- `check_statement("1")` again (same site_version `1`) -> check_id `2`, tx `0x521aa93bd0b89f130ec32a49a3f25557115f3042497d9cc633dfd7858b22041d`, consensus ACCEPTED / FINALIZED on Explorer.
+- `get_counts()` -> `{"sites": 1, "checks": 2}`; `get_latest_check("1")` -> check_id `2`, verdict `PARTIAL`, score `80`, missing `["review_date"]` (the other five booleans true).
+- Transparency note: the live GOV.UK statement does state "last reviewed on 7 December 2026", so this PARTIAL records that run's validator judgement, not a claim that the date is absent from the page. The versioned history keeps both judgements (check 1 SUPPORTED/100 and check 2 PARTIAL/80) instead of overwriting either.
